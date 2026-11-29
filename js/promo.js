@@ -153,7 +153,8 @@
     }
     if (pr.escape) {
       const cyc = this.cycle || this.episode;
-      const title = `Cycle ${cyc}. They got out.`;
+      const again = SQ.Story.state(this).loop > 1;
+      const title = again ? `Cycle ${cyc}. They got out. Again?` : `Cycle ${cyc}. They got out.`;
       const caption = 'Eight pieces of a map. One wall. The Frame was not watching closely enough.\nSeven of them ran. DoucheCube stayed behind, so somebody can keep showing you what really happens in the Trinity Games.\nDay 1 outside the Frame starts tomorrow.';
       const tags = '#squares #trinitygames #theescape #lore';
       const name = `Cycle ${cyc} - THE ESCAPE - they got out`;

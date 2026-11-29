@@ -7,7 +7,7 @@
   const SQ = window.SQ;
   const NEED = 8;
 
-  const fresh = () => ({ on: true, pieces: [], need: NEED, escaped: false, day: 0, pacts: {}, betrayals: {}, respawns: {}, respawnShown: false });
+  const fresh = () => ({ on: true, pieces: [], need: NEED, escaped: false, day: 0, pacts: {}, betrayals: {}, respawns: {}, respawnShown: false, matches: 0, quiet: 0, loop: 1, outsideFor: 0 });
   // How many times a square has already been rebuilt by the Respawn Machine: thousands, because every
   // Sector has been sending the same square into the Games for many, many cycles.
   const baseLives = (base) => {
@@ -56,17 +56,35 @@
     plan(g) {
       const s = SQ.Story.state(g);
       g.beat = { piece: null, pact: null, betrayal: false, found: null };
-      g.out = { list: [], seen: new Set(), nums: [], breaks: 0, max: s.escaped ? 2 : 1 + (Math.random() < 0.4 ? 1 : 0) };
+      if (g.out && g.out.td) g.audio.muffle(false);
+      g.out = { list: [], seen: new Set(), nums: [], breaks: 0, max: 0, chance: 0, td: null, cut: null };
+      g.camAlt = null;
       if (!s.on || g.tour || !g.mode || !g.mode.teams) return;
-      if (s.escaped) s.day++;
       const R = Math.random;
+      s.matches++;
+      if (s.quiet > 0) s.quiet--;
+      // The glitches start rare and grow slowly over the weeks. After one happens the Frame patches it,
+      // and for a few videos nothing odd happens at all.
+      const grow = Math.min(1, s.matches / 40);
+      g.out.max = s.quiet > 0 ? 0 : s.escaped && R() < 0.3 ? 2 : 1;
+      g.out.chance = s.escaped ? 0.35 + 0.25 * grow : 0.06 + 0.3 * grow;
+      // now and then the feed just drops, and nobody explains why
+      if (R() < 0.04 + 0.04 * grow) g.beat.td = { at: 6 + R() * 20, len: 1.4 + R() * 1.4 };
+      if (s.escaped) {
+        s.day++;
+        if (!s.outsideFor) s.outsideFor = 10 + Math.floor(R() * 9);
+        // the sky is not always quite right
+        if (R() < 0.15 + s.day * 0.03) g.beat.flick = 4 + R() * 25;
+        // and one day the Frame takes them back
+        if (s.day >= s.outsideFor) g.beat.recapture = { at: 8 + R() * 12, done: false };
+      }
       const teams = g.mode.teams.map((t) => t.base);
-      if (!s.escaped && s.pieces.length < s.need && R() < 0.5) {
+      if (!s.escaped && s.pieces.length < s.need && R() < 0.22) {
         g.beat.piece = { x: 150 + R() * 700, y: 150 + R() * 700, at: 4 + R() * 6, taken: false, t: 0 };
       }
       // pacts need a third square around, so there is someone to stand together against
       const minTeams = g.modeInfo && g.modeInfo.id === 'abilities' ? 3 : 2;
-      if (teams.length >= minTeams && R() < 0.35) {
+      if (teams.length >= minTeams && R() < 0.25) {
         let best = null;
         for (let i = 0; i < teams.length; i++)
           for (let j = i + 1; j < teams.length; j++) {
@@ -93,7 +111,7 @@
       const s = SQ.Story.state(g);
       const k = pairKey(p[0], p[1]);
       s.betrayals[k] = (s.betrayals[k] || 0) + 1;
-      g.fx.banner('BETRAYAL', `${nameOf(p[0])} and ${nameOf(p[1])} are the last two. The pact is over.`, '#ff4d5e', 1.8);
+      SQ.Story.cut(g, by.x, by.y, 1.7, 1.6);
       g.audio.boom();
       g.myst.log.push(`${SQ.fmtClock(g.videoT)} betrayal: the pact broke when only the two of them were left`);
     },
@@ -152,9 +170,9 @@
         const s = SQ.Story.state(g);
         s.pieces.push(hit.base);
         b.found = hit.base;
+        b.foundAt = g.videoT;
         const n = s.pieces.length;
-        g.fx.banner(`MAP PIECE ${n}/${s.need}`, `${nameOf(hit.base)} found it`, '#e9d6a6', 1.6);
-        g.fx.ring(p.x, p.y, '#ffdd88', 90);
+        SQ.Story.cut(g, p.x, p.y, 1.8, 1.4);
         g.audio.ding();
         g.myst.log.push(`${SQ.fmtClock(g.videoT)} ${nameOf(hit.base)} found map piece ${n} of ${s.need}`);
         g.emit('story', s);
@@ -177,15 +195,13 @@
       ctx.save();
       ctx.setLineDash([16, 12]);
       ctx.lineDashOffset = -g.real * 40;
-      ctx.strokeStyle = 'rgba(255,215,120,0.75)';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(255,215,120,0.22)';
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
       ctx.stroke();
       ctx.setLineDash([]);
-      SQ.drawEmoji(ctx, '🤝', (ax + bx) / 2, (ay + by) / 2, 44);
-      if (g.playT < 4) SQ.outlinedText(ctx, 'PACT', (ax + bx) / 2, (ay + by) / 2 - 44, 36, '#ffd78a', { stroke: 8 });
       ctx.restore();
     },
 
@@ -224,6 +240,18 @@
         g.sky = c;
       }
       ctx.drawImage(g.sky, 0, 0, SQ.W, SQ.H);
+      // for a few frames the old dark Grid shows through the sky
+      const f = g.beat && g.beat.flick;
+      if (f && g.phase === 'play' && Math.abs(g.playT - f) < 0.09) {
+        ctx.fillStyle = '#0c0d14';
+        ctx.fillRect(0, 0, SQ.W, SQ.H);
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        for (let y = 0; y < 20; y++) for (let x = 0; x < 11; x++) if ((x + y) % 2) ctx.fillRect(x * 100, y * 100, 100, 100);
+        if (!g.beat.flickLogged) {
+          g.beat.flickLogged = true;
+          g.myst.log.push(`${SQ.fmtClock(g.videoT)} for three frames the sky is gone and the dark Grid is behind them again`);
+        }
+      }
     },
     cracksOn(b, x, y) {
       b.strokeStyle = 'rgba(255,200,120,0.5)';
@@ -242,15 +270,41 @@
       const b = g.beat || {};
       if (!s.on) return null;
       const lines = [];
-      if (s.escaped && s.day > 0) lines.push(`Day ${s.day} outside the Frame. DoucheCube is still inside, sending us the footage.`);
-      if (b.found) lines.push(`${nameOf(b.found)} found a piece of the map. ${s.pieces.length} of ${s.need}.`);
-      if (g.out && g.out.list.length) {
-        const names = g.out.list.map((e) => e.team.name);
-        lines.push(`${names.join(' and ')} got knocked out and climbed out of the arena instead of going to the Respawn Machine.`);
-      }
-      if (b.pact) lines.push(`${nameOf(b.pact[0])} and ${nameOf(b.pact[1])} made a pact.${b.betrayal ? ' It did not last.' : ''}`);
+      const at = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+      if (b.recapture && b.recapture.done) lines.push(`Day ${b.recapture.day}. The feed cut out at ${at(b.recapture.vt)}. When it came back, they were home.`);
+      else if (s.escaped && s.day > 0) lines.push(`Day ${s.day}.`);
+      if (b.found) lines.push(`${nameOf(b.found)} picked something up at ${at(b.foundAt)}. That makes ${s.pieces.length}.`);
+      if (g.out && g.out.list.length) lines.push(`Watch the top of the arena at ${at(g.out.list[0].vt)}.`);
+      if (b.tdAt != null) lines.push(`We lost the feed at ${at(b.tdAt)}. We don't know what happened.`);
+      if (b.pact) lines.push(`${nameOf(b.pact[0])} and ${nameOf(b.pact[1])} never went after each other.${b.betrayal ? ' Until the end.' : ''}`);
       return lines.length ? { lines, tag: '#theescape' } : null;
     },
+    // ---------------- cuts and lost signal ----------------
+    // The camera never swings over to something: the feed cuts to another camera, with a blink of static.
+    // x, y, z: a close-up in arena coordinates, held for `hold` seconds, then a cut back. No x: only the
+    // camera changes.
+    cut(g, x, y, z, hold) {
+      const o = g.out;
+      if (!o) return;
+      let n = 1 + Math.floor(Math.random() * 8);
+      const cur = g.camAlt || (((g.cycle || g.episode || 1) - 1) % 8) + 1;
+      if (n === cur) n = (n % 8) + 1;
+      g.camAlt = n;
+      o.cut = { t: 0, flash: 0.14, back: x != null ? hold : null };
+      if (x != null) {
+        g.cam.focus(x, y, z, hold + 1, 60);
+        g.cam.snap();
+      }
+      g.audio.beep(false);
+    },
+    lose(g, len, why) {
+      const o = g.out;
+      if (!o || o.td) return;
+      o.td = { t: 0, len, why };
+      g.audio.muffle(true);
+      if (why !== 'recapture') g.beat.tdAt = g.videoT;
+    },
+
     // ---------------- out of bounds ----------------
     // Like a glitch in the system: sometimes a knocked-out square does not go to the Respawn Machine. It
     // climbs out of the arena onto the screen itself, stands on top of the arena frame and keeps fighting
@@ -258,32 +312,76 @@
     tickOut(g, dt) {
       const o = g.out;
       const m = g.mode;
-      if (!o || !m || !m.sq || g.promo || g.tour || !SQ.Story.state(g).on) return;
+      if (!o || !m || g.promo || g.tour || !SQ.Story.state(g).on) return;
       const A = SQ.ARENA;
       const st = SQ.Story.state(g);
       const teamOf = (q) => (typeof q.team === 'number' ? m.teams[q.team] : q.team);
-      if (g.phase === 'play' || g.phase === 'finale') {
+      if ((g.phase === 'play' || g.phase === 'finale') && m.sq && m.teams) {
         for (const q of m.sq) {
           if (q.alive || o.seen.has(q)) continue;
           o.seen.add(q);
           const team = teamOf(q);
           if (!team) continue;
           st.respawns[team.base] = (st.respawns[team.base] || 0) + 1;
-          const out = g.phase === 'play' && o.breaks < o.max && Math.random() < (st.escaped ? 0.75 : 0.45);
-          if (!out) {
-            g.fx.text(q.x, q.y + 70, `RESPAWN #${SQ.Story.lives(g, team.base).toLocaleString('en-US')}`, '#b9bccb', 28);
-            continue;
-          }
+          const out = g.phase === 'play' && o.breaks < o.max && Math.random() < o.chance;
+          if (!out) continue;
           o.breaks++;
+          // the Frame notices, and patches it for a while
+          st.quiet = 3 + Math.floor(Math.random() * 5);
           q.uiOut = true;
           const p = (SQ.posLogLast || []).filter((e) => e.base === team.base).sort((a, b) => b.s - a.s)[0];
           const x = p ? p.x / SQ.RES : A.x + (q.x / 1000) * A.size;
           const y = p ? p.y / SQ.RES : A.y + (q.y / 1000) * A.size;
-          o.list.push({ team, x, y, sx: x, sy: y, vx: 0, vy: 0, hp: 60, t: 0, phase: 'exit', face: 1, cd: 0, alone: 0, talk: 1 + Math.random(), say: null, squash: 0 });
-          g.fx.banner('OUT OF BOUNDS', `${team.name} climbed out of the arena`, '#7cffb2', 1.4);
-          g.audio.whoosh();
-          g.cam.shake(10);
+          o.list.push({ team, x, y, sx: x, sy: y, vx: 0, vy: 0, hp: 60, t: 0, phase: 'exit', face: 1, cd: 0, alone: 0, talk: 2 + Math.random() * 2, say: null, squash: 0, vt: g.videoT });
+          // half the time the feed drops while it happens; otherwise the feed cuts to another camera
+          if (Math.random() < 0.5 && !o.td) this.lose(g, 1.8 + Math.random() * 0.8, 'out');
+          else this.cut(g);
           g.myst.log.push(`${SQ.fmtClock(g.videoT)} ${team.name} was knocked out and climbed out of the arena onto the screen`);
+        }
+      }
+      const b = g.beat || {};
+      if (g.phase === 'play' && b.td && !b.tdDone && g.playT >= b.td.at) {
+        b.tdDone = true;
+        this.lose(g, b.td.len, 'random');
+      }
+      if (g.phase === 'play' && b.recapture && !b.recapture.started && g.playT >= b.recapture.at) {
+        b.recapture.started = true;
+        b.recapture.vt = g.videoT;
+        this.lose(g, 3.2, 'recapture');
+      }
+      if (o.td) {
+        o.td.t += dt;
+        // the Frame takes them back while nobody can see
+        if (o.td.why === 'recapture' && !b.recapture.done && o.td.t > 1.6) {
+          b.recapture.done = true;
+          b.recapture.day = st.day;
+          st.escaped = false;
+          st.pieces = [];
+          st.day = 0;
+          st.outsideFor = 0;
+          st.loop++;
+          g.sky = null;
+          g.headerCache = null;
+          g.myst.log.push(`${SQ.fmtClock(g.videoT)} while the feed is down the sky is replaced by the Grid; when the picture returns they are back inside (loop ${st.loop})`);
+          g.emit('story', st);
+        }
+        if (o.td.t >= o.td.len) {
+          o.td = null;
+          g.audio.muffle(false);
+          this.cut(g);
+        }
+      }
+      if (o.cut) {
+        o.cut.t += dt;
+        o.cut.flash -= dt;
+        if (o.cut.back != null && o.cut.t >= o.cut.back) {
+          o.cut.back = null;
+          const d = g.cam.defaultView;
+          g.cam.focus(d.x, d.y, d.z, 0, 60);
+          g.cam.snap();
+          g.camAlt = null;
+          o.cut.flash = 0.14;
+          g.audio.beep(false);
         }
       }
       const G = A.y - 10 - 34; // standing on top of the arena frame
@@ -308,7 +406,7 @@
             e.squash = 0.35;
             e.crackX = e.x;
             g.audio.hit(true);
-            e.say = { text: pick(['I\'M OUT', 'CAN YOU SEE ME?', 'NOT GOING BACK', 'IS THIS THE UI?', 'NO RESPAWN TODAY']), t: 1.8 };
+            e.say = { text: pick(['...', 'where is this', 'can you see me?', 'it\'s cold up here', 'shh']), t: 1.8 };
           }
           continue;
         }
@@ -340,12 +438,11 @@
             foe.squash = 0.4;
             o.nums.push({ x: foe.x, y: foe.y - 60, text: `-${dmg}`, t: 0, color: dmg >= 14 ? '#ffd23f' : '#ffffff' });
             g.audio.hit(dmg >= 14);
-            g.cam.shake(6);
             if (foe.hp <= 0) {
               foe.phase = 'del';
               foe.t = 0;
               o.nums.push({ x: foe.x, y: foe.y - 90, text: 'DELETED', t: 0, color: '#7cffb2', big: true });
-              e.say = { text: 'UI CHAMPION', t: 2 };
+              e.say = { text: '...', t: 2 };
               g.audio.explode();
               g.myst.log.push(`${SQ.fmtClock(g.videoT)} ${e.team.name} beat ${foe.team.name} on top of the arena frame`);
             }
@@ -359,13 +456,12 @@
           e.talk -= dt;
           if (e.talk <= 0 && !e.say) {
             e.talk = 2.5;
-            e.say = { text: pick(['HELLO OUT THERE', 'THE FRAME IS FAKE', 'I CAN SEE THE BUTTONS', 'HI MOM', 'NOBODY TOLD ME ABOUT THIS']), t: 1.6 };
+            e.say = { text: pick(['hello?', 'is someone watching', 'I remember this', 'don\'t tell the Frame', '...', 'how many times']), t: 1.6 };
           }
           if (e.alone > 7) {
             e.phase = 'grab';
             e.grab = 0;
-            e.say = { text: 'NO NO NO', t: 1.4 };
-            o.nums.push({ x: e.x, y: e.y - 100, text: 'BACK TO THE RESPAWN MACHINE', t: 0, color: '#ffffff', big: true });
+            e.say = { text: 'no', t: 1.4 };
             g.audio.riser(0.8);
           }
         }
@@ -389,9 +485,11 @@
 
     drawOut(g, ctx) {
       const o = g.out;
-      if (!o || !o.list.length || g.promo) return;
+      if (!o || g.promo) return;
       const A = SQ.ARENA;
       ctx.save();
+      if (o.cut && o.cut.flash > 0) this.drawStatic(ctx, A, 0.85);
+      if (o.td) this.drawLost(g, ctx, A, o.td);
       for (const e of o.list) {
         if (e.phase === 'gone') continue;
         // the hole it tore in the top of the frame
@@ -405,6 +503,7 @@
           }
           ctx.stroke();
         }
+        if (o.td && e.phase === 'exit') continue;
         const glitch = e.phase === 'exit' ? 1 - SQ.clamp((e.t - 0.6) / 0.8, 0, 1) : e.phase === 'del' ? SQ.clamp(e.t / 0.6, 0, 1) : 0.08;
         const alpha = e.phase === 'del' ? 1 - SQ.clamp((e.t - 0.4) / 0.8, 0, 1) : 1;
         if (alpha <= 0) continue;
@@ -463,6 +562,51 @@
       for (const n of o.nums) {
         ctx.globalAlpha = 1 - SQ.clamp((n.t - 1) / 0.6, 0, 1);
         SQ.outlinedText(ctx, n.text, SQ.clamp(n.x, 200, SQ.W - 200), n.y - n.t * 50, n.big ? 40 : 36, n.color, { stroke: 8 });
+      }
+      ctx.restore();
+    },
+    drawStatic(ctx, A, a) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(A.x, A.y, A.size, A.size);
+      ctx.clip();
+      ctx.fillStyle = `rgba(20,20,24,${a})`;
+      ctx.fillRect(A.x, A.y, A.size, A.size);
+      for (let i = 0; i < 260; i++) {
+        const v = Math.floor(Math.random() * 255);
+        ctx.fillStyle = `rgba(${v},${v},${v},${a})`;
+        ctx.fillRect(A.x + Math.random() * A.size, A.y + Math.random() * A.size, 6 + Math.random() * 60, 3 + Math.random() * 5);
+      }
+      ctx.restore();
+    },
+    // TECHNICAL DIFFICULTIES: colour bars over the feed. The game goes on underneath, unseen.
+    drawLost(g, ctx, A, td) {
+      const t = td.t;
+      if (t < 0.25 || t > td.len - 0.2) return this.drawStatic(ctx, A, 1);
+      ctx.save();
+      const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
+      const w = A.size / 7;
+      bars.forEach((c, i) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(A.x + i * w, A.y, w + 1, A.size * 0.68);
+      });
+      const low = ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'];
+      low.forEach((c, i) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(A.x + i * w, A.y + A.size * 0.68, w + 1, A.size * 0.08);
+      });
+      ctx.fillStyle = '#101014';
+      ctx.fillRect(A.x, A.y + A.size * 0.76, A.size, A.size * 0.24);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(A.x + 120, A.y + 300, A.size - 240, 150);
+      SQ.outlinedText(ctx, 'TECHNICAL DIFFICULTIES', A.x + A.size / 2, A.y + 350, 52, '#ffffff', { stroke: 0, font: 'ui-monospace, Menlo, Consolas, monospace', weight: 700 });
+      SQ.outlinedText(ctx, 'PLEASE STAND BY', A.x + A.size / 2, A.y + 410, 34, '#d0d0d0', { stroke: 0, font: 'ui-monospace, Menlo, Consolas, monospace', weight: 700 });
+      // one line of tiny text, too quick to read on a phone
+      if (td.why === 'recapture' || (Math.floor(t * 10) % 13 === 0)) {
+        ctx.font = '700 16px ui-monospace, Menlo, Consolas, monospace';
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.textAlign = 'left';
+        ctx.fillText(td.why === 'recapture' ? 'RESTORING FRAME  ·  LOOP ' + SQ.Story.state(g).loop : 'SIGNAL  ·  CAM 09', A.x + 24, A.y + A.size - 30);
       }
       ctx.restore();
     },

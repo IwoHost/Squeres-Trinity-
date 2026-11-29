@@ -98,18 +98,20 @@ times, cycle after cycle. DoucheCube is the one smuggling the footage out: every
 
 ## The story: THE ESCAPE
 
-A long story runs across the videos and is saved with the settings, so it carries on from day to day.
+A long story runs quietly across the videos. It is saved with the settings, so it carries on from day to day, and it never ends: it goes round in loops. It is meant to be noticed, not explained. Nothing gets a big banner; the captions only drop hints.
 
-- **Map pieces.** In about half of the matches a torn piece of map appears in the arena after a few seconds. The square that touches it takes it ("MAP PIECE 3/8"). The caption says who found it.
-- **Pacts.** Sometimes two squares team up: a dashed gold line with 🤝 joins them. In the Ability War they don't hurt each other, until they are the last two left. Then it's a **BETRAYAL**. Squares that made pacts before tend to make them again; a betrayed pair avoids each other.
-- **Out of bounds.** In Weapon Brawl and the Ability War a knocked-out square sometimes refuses to go to the Respawn Machine: it glitches, climbs out of the arena and stands on top of the arena frame, on the screen itself. Two of them out at once fight each other there (with their own health bars, the loser is DELETED). One alone talks to the viewer until the Frame's white bracket comes down and drags it back. Everyone else gets a "RESPAWN #3,412" tag when knocked out.
-- **The Respawn Machine.** After the third map piece, the next video is a lore episode (26 s): broken grey squares go into the machine on a belt and come out whole, with their life numbers. "Cycle N. Again."
-- **The escape.** When all 8 pieces are found, the next video is the escape (30 s): the map comes together, the eight push the wall until it breaks, and seven run out. DoucheCube stays behind, alone in the arena, and a REC light turns on: he stayed to keep showing the Games.
-- **After.** From then on the matches happen outside the Frame with the seven who got out (no DoucheCube): an open dusk sky, the broken wall far away, and "OUTSIDE THE FRAME · DAY N" in the header and the caption. Squares break out of bounds more often out here.
+- **Slow and rare.** Something odd happens in only a few videos, rarely at first and more often over the weeks. After something happens, the Frame "patches" it and the next few videos are perfectly normal.
+- **Cuts, not camera moves.** When something happens the feed cuts to another camera (a blink of static, the CAM number changes), sometimes a close-up, then cuts back.
+- **Technical difficulties.** Sometimes the feed drops to colour bars and "PLEASE STAND BY" for a second or two, while the game goes on unseen. Sometimes there is a reason, sometimes there is none.
+- **Map pieces.** A torn piece of map can lie in the arena; a square picks it up ("Pink picked something up at 0:12. That makes 3."). Eight are needed, which takes weeks.
+- **Pacts.** Two squares sometimes leave each other alone (a faint gold line). In the Ability War, if they are the last two, one turns on the other.
+- **Out of bounds.** In Weapon Brawl and the Ability War a knocked-out square can climb out of the arena onto the top of the frame, on the screen itself. Two of them out fight each other there; one alone whispers to the viewer until the Frame's white bracket takes it back.
+- **The Respawn Machine.** After the third map piece, the next video is a lore episode (26 s): why the same squares keep coming back.
+- **The escape.** With all 8 pieces, the next video is the escape (30 s). Seven run out; DoucheCube stays behind, and a REC light turns on.
+- **Outside.** The matches move under an open sky, with the seven (no DoucheCube); the header reads DAY N. The sky sometimes flickers back to the Grid for a few frames.
+- **The loop.** After 10 to 18 days outside, during one match the feed drops, and when it comes back they are home in the Grid as if nothing happened. The map pieces start again. Loop 2.
 
-Both lore episodes can also be made by hand: Meet the Sectors in the app, or `--promo respawn` / `--promo escape`.
-
-Turn it on or off, or start over, in the World tab (Story). For bulk videos: `--story on|off|reset`. The story stays out of tournaments.
+Turn it on or off, or start over, in the World tab (Story). For bulk videos: `--story on|off|reset`. The story stays out of tournaments. Both lore episodes can also be made by hand: Meet the Sectors in the app, or `--promo respawn` / `--promo escape`.
 
 ## Posters
 

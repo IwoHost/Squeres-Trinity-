@@ -1133,7 +1133,7 @@
       const n = this.myst && this.myst.ninth;
       const ninthUp = (n && this.phase === 'play' && this.playT >= n.at && this.playT < n.at + n.dur) || (r && r.t > 2.2 && r.t < r.end - 0.6) || (this.promo && this.promo.ninthUp);
       const cyc = this.cycle || this.episode || 1;
-      const cam = ninthUp ? 9 : ((cyc - 1) % 8) + 1;
+      const cam = ninthUp ? 9 : this.camAlt || ((cyc - 1) % 8) + 1;
       if (ninthUp && this.myst && !this.myst.camLogged && !this.promo) {
         this.myst.camLogged = true;
         this.myst.log.push(`${SQ.fmtClock(this.videoT)} the camera label switched to CAM 09 while the grey square was there`);
@@ -1201,7 +1201,7 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      const tag = this.phase === 'idle' ? 'SQUARES TRINITY' : this.tour ? `TRINITY GAMES  ·  ${this.stage}  ·  ${m.title}` : `${SQ.event && !SQ.event.respect ? SQ.event.edition.toUpperCase() : SQ.Story.escaped(this) ? `OUTSIDE THE FRAME  ·  DAY ${SQ.Story.state(this).day}` : 'SQUARES TRINITY'}  ·  EP ${this.episode}  ·  ${m.title}`;
+      const tag = this.phase === 'idle' ? 'SQUARES TRINITY' : this.tour ? `TRINITY GAMES  ·  ${this.stage}  ·  ${m.title}` : `${SQ.event && !SQ.event.respect ? SQ.event.edition.toUpperCase() : SQ.Story.escaped(this) ? `DAY ${SQ.Story.state(this).day}` : 'SQUARES TRINITY'}  ·  EP ${this.episode}  ·  ${m.title}`;
       ctx.fillText(spaced(tag), SQ.W / 2, 66, SQ.W - 120);
       // tri-color strip
       const sw = 60;
