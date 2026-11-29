@@ -188,7 +188,7 @@
     Red: {
       sector: 'Sector Ember',
       home: 'the foundries that forge the arena walls',
-      story: 'DoucheCube grew up hammering the same walls it now bounces off. When its little sibling was drawn for the Games, DoucheCube volunteered in their place. It hates the Frame, hates losing, and really hates being told to calm down.',
+      story: 'DoucheCube grew up hammering the same walls it now bounces off. When its little sibling was drawn for the Games, DoucheCube volunteered in their place. It hates the Frame, hates losing, and really hates being told to calm down. It is also the one smuggling footage of the Games out of the Grid: every video you see, DoucheCube leaked.',
       rival: 'Blue',
       rivalWhy: 'thinks too much and hits too little',
     },
@@ -260,7 +260,8 @@
   };
 
   SQ.pickTeams = function (rng, n) {
-    const idx = rng.shuffle(SQ.TEAMS.map((t, i) => i));
+    // outside the Frame there are only seven: DoucheCube stayed inside
+    const idx = rng.shuffle(SQ.TEAMS.map((t, i) => i)).filter((i) => !(SQ.outside && SQ.TEAMS[i].base === 'Red'));
     // starred colors always get a spot (as many as fit), the rest are random
     const star = SQ.starred.map((base) => SQ.TEAMS.findIndex((t) => t.base === base)).filter((s) => s >= 0);
     if (!star.length) return idx.slice(0, n).map((i) => SQ.TEAMS[i]);
@@ -311,7 +312,7 @@
   const spriteCache = new Map();
   function bodySprite(team, size, outline) {
     const q = size < 40 ? Math.max(8, Math.round(size)) : Math.round(size / 4) * 4;
-    const key = team.name + '|' + q + '|' + (outline || '');
+    const key = team.name + '|' + team.color + '|' + q + '|' + (outline || '');
     let c = spriteCache.get(key);
     if (c) return c;
     if (spriteCache.size > 300) spriteCache.clear();

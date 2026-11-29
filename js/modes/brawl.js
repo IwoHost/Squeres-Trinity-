@@ -618,11 +618,11 @@
       this.blood.draw(ctx);
       for (const d of this.drops) SQ.drawItem(ctx, d.x, d.y, d.type, d.t, 54, d.life - d.t, d.wtype ? WEAPONS[d.wtype].icon : null);
       // in Bounce Brawl the fallen stay where they dropped, under everyone still fighting
-      if (this.variant === 'grow') for (const s of this.sq) if (!s.alive) this.drawBody(ctx, s);
+      if (this.variant === 'grow') for (const s of this.sq) if (!s.alive && !s.uiOut) this.drawBody(ctx, s);
       for (const s of this.sq) {
         const t = this.teams[s.team];
         if (!s.alive) {
-          if (this.variant !== 'grow' && s.dead < 0.6) SQ.drawSquare(ctx, s.x, s.y, s.size * (1 - s.dead / 0.6), t, { mood: 'dead', alpha: 1 - s.dead / 0.6 });
+          if (this.variant !== 'grow' && s.dead < 0.6 && !s.uiOut) SQ.drawSquare(ctx, s.x, s.y, s.size * (1 - s.dead / 0.6), t, { mood: 'dead', alpha: 1 - s.dead / 0.6 });
           continue;
         }
         if (s.w) this.drawWeapon(ctx, s);

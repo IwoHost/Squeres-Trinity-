@@ -92,14 +92,22 @@ Blue (Professor Cache) from Cache (archives), Yellow (VoltCube) from Volt (power
 (Carnie) from Carnival (the broadcast district) and Pink (Sugarcube) from Candy (sweet factories).
 There is no ninth square.
 
+Nobody stays dead in the Grid. Every knocked-out square goes into the **Respawn Machine** and comes
+back with the same name and the same face, so each square has fought for its Sector thousands of
+times, cycle after cycle. DoucheCube is the one smuggling the footage out: every video is a leak.
+
 ## The story: THE ESCAPE
 
 A long story runs across the videos and is saved with the settings, so it carries on from day to day.
 
 - **Map pieces.** In about half of the matches a torn piece of map appears in the arena after a few seconds. The square that touches it takes it ("MAP PIECE 3/8"). The caption says who found it.
 - **Pacts.** Sometimes two squares team up: a dashed gold line with 🤝 joins them. In the Ability War they don't hurt each other, until they are the last two left. Then it's a **BETRAYAL**. Squares that made pacts before tend to make them again; a betrayed pair avoids each other.
-- **The escape.** When all 8 pieces are found, the next video is the escape (30 s): the map comes together, the eight push the wall until it breaks, and they run out. One grey square stays behind.
-- **After.** From then on the matches happen outside the Frame: an open dusk sky, the broken wall far away, and "OUTSIDE THE FRAME · DAY N" in the header and the caption.
+- **Out of bounds.** In Weapon Brawl and the Ability War a knocked-out square sometimes refuses to go to the Respawn Machine: it glitches, climbs out of the arena and stands on top of the arena frame, on the screen itself. Two of them out at once fight each other there (with their own health bars, the loser is DELETED). One alone talks to the viewer until the Frame's white bracket comes down and drags it back. Everyone else gets a "RESPAWN #3,412" tag when knocked out.
+- **The Respawn Machine.** After the third map piece, the next video is a lore episode (26 s): broken grey squares go into the machine on a belt and come out whole, with their life numbers. "Cycle N. Again."
+- **The escape.** When all 8 pieces are found, the next video is the escape (30 s): the map comes together, the eight push the wall until it breaks, and seven run out. DoucheCube stays behind, alone in the arena, and a REC light turns on: he stayed to keep showing the Games.
+- **After.** From then on the matches happen outside the Frame with the seven who got out (no DoucheCube): an open dusk sky, the broken wall far away, and "OUTSIDE THE FRAME · DAY N" in the header and the caption. Squares break out of bounds more often out here.
+
+Both lore episodes can also be made by hand: Meet the Sectors in the app, or `--promo respawn` / `--promo escape`.
 
 Turn it on or off, or start over, in the World tab (Story). For bulk videos: `--story on|off|reset`. The story stays out of tournaments.
 

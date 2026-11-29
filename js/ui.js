@@ -493,6 +493,8 @@
     add('', 'All eight');
     SQ.TEAMS.forEach((t) => add(t.base, `${t.name} only`));
     add('memorial', 'Remembrance (no match, 20 s, for All Saints)');
+    add('respawn', 'Story: the Respawn Machine (26 s)');
+    add('escape', 'Story: the escape (30 s)');
     sel.value = keep;
   }
   fillPromoWho();

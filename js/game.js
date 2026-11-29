@@ -203,6 +203,9 @@
       this.audio.init();
       // the story: once the last map piece is found, the next video is the escape, not a match
       if (!o.tour && SQ.Story && SQ.Story.ready(this)) return this.newPromo('escape');
+      if (!o.tour && SQ.Story && SQ.Story.wantsRespawn(this)) return this.newPromo('respawn');
+      // after the escape the matches are outside, and DoucheCube is not there: he stayed inside
+      SQ.outside = !o.tour && !!(SQ.Story && SQ.Story.escaped(this));
       if (!o.tour) this.promo = null;
       this.setPaused(false);
       if (!o.tour) {
@@ -614,6 +617,7 @@
         }
       }
       this.tick(realDt);
+      if (!this.promo) SQ.Story.tickOut(this, realDt * (this.timeScale || 1));
       this.render();
       requestAnimationFrame((t) => this.frame(t));
     }
@@ -1075,6 +1079,7 @@
       if (this.phase === 'intro') this.drawIntro(ctx);
       if (this.phase === 'countdown') this.drawCountdown(ctx);
       this.drawTransmission(ctx);
+      SQ.Story.drawOut(this, ctx);
       this.fx.drawScreen(ctx);
       if (this.phase === 'done') this.drawEndCard(ctx);
       this.drawFooter(ctx);

@@ -10,6 +10,7 @@
   const OUTRO = 4.6; // the grid of eight
   const SINGLE = 13; // one square with its story
   const ESCAPE = 30; // the end of the map-piece story: the squares break out of the Grid
+  const RESPAWN = 26; // lore: why the same squares come back every cycle
   const MEMORIAL = 20; // a day of remembrance: no match, the squares stand still with candles
 
   // Splits text into lines that fit maxW with the current font.
@@ -41,10 +42,11 @@
     SQ.stare = 0;
     const memorial = String(only || '').toLowerCase() === 'memorial';
     const escape = String(only || '').toLowerCase() === 'escape';
-    const team = only && !memorial && !escape ? SQ.TEAMS.find((t) => t.base === only || t.name.toLowerCase() === String(only).toLowerCase()) : null;
-    this.promo = { team, memorial, escape, list: SQ.TEAMS.slice(), t: 0, at: -1, ninth: null, log: [], done: false };
-    this.promo.dur = escape ? ESCAPE : memorial ? MEMORIAL : team ? SINGLE : INTRO + EACH * 8 + OUTRO;
-    if (escape) this.episode++;
+    const respawn = String(only || '').toLowerCase() === 'respawn';
+    const team = only && !memorial && !escape && !respawn ? SQ.TEAMS.find((t) => t.base === only || t.name.toLowerCase() === String(only).toLowerCase()) : null;
+    this.promo = { team, memorial, escape, respawn, list: SQ.TEAMS.slice(), t: 0, at: -1, ninth: null, log: [], done: false };
+    this.promo.dur = respawn ? RESPAWN : escape ? ESCAPE : memorial ? MEMORIAL : team ? SINGLE : INTRO + EACH * 8 + OUTRO;
+    if (escape || respawn) this.episode++;
     this.videoT = 0;
     this.playT = 0;
     this.myst = { log: [], glitches: [], hidden: null, ninth: null };
@@ -74,6 +76,7 @@
     const pr = this.promo;
     if (pr.memorial) return { kind: 'memorial', t: pr.t };
     if (pr.escape) return { kind: 'escape', t: pr.t };
+    if (pr.respawn) return { kind: 'respawn', t: pr.t };
     if (pr.team) return { kind: 'card', team: pr.team, i: pr.list.indexOf(pr.team), t: pr.t, len: SINGLE, single: true };
     if (pr.t < INTRO) return { kind: 'intro', t: pr.t };
     const k = pr.t - INTRO;
@@ -92,6 +95,11 @@
     pr.t += realDt;
     if (pr.memorial) {
       this.fx.update(realDt, realDt);
+      if (pr.t >= pr.dur) this.finishPromo();
+      return;
+    }
+    if (pr.respawn) {
+      this.tickRespawn(realDt);
       if (pr.t >= pr.dur) this.finishPromo();
       return;
     }
@@ -136,13 +144,20 @@
 
   P.promoInfo = function () {
     const pr = this.promo;
+    if (pr.respawn) {
+      const cyc = this.cycle || this.episode;
+      const title = 'Nobody stays dead in the Grid.';
+      const caption = `Every knocked-out square goes into the Respawn Machine and comes back with the same name and the same face.\nEach of them has fought for its Sector thousands of times. Cycle ${cyc}. Again.\nNow you know why they want out.`;
+      const tags = '#squares #trinitygames #lore #respawn #theescape';
+      return { name: `Cycle ${cyc} - THE RESPAWN MACHINE`, file: [`TITLE\n${title}`, `CAPTION\n${caption}`, `HASHTAGS\n${tags}`, 'SECRETS (do not post)\nOnly one counter on the wall is not counting up: the ninth one.'].join('\n\n') };
+    }
     if (pr.escape) {
       const cyc = this.cycle || this.episode;
       const title = `Cycle ${cyc}. They got out.`;
-      const caption = 'Eight pieces of a map. One wall. The Frame was not watching closely enough.\nOne of them stayed behind.\nDay 1 outside the Frame starts tomorrow.';
+      const caption = 'Eight pieces of a map. One wall. The Frame was not watching closely enough.\nSeven of them ran. DoucheCube stayed behind, so somebody can keep showing you what really happens in the Trinity Games.\nDay 1 outside the Frame starts tomorrow.';
       const tags = '#squares #trinitygames #theescape #lore';
       const name = `Cycle ${cyc} - THE ESCAPE - they got out`;
-      return { name, file: [`TITLE\n${title}`, `CAPTION\n${caption}`, `HASHTAGS\n${tags}`, 'SECRETS (do not post)\nThe grey square stays in the empty arena at the end and looks at the camera.'].join('\n\n') };
+      return { name, file: [`TITLE\n${title}`, `CAPTION\n${caption}`, `HASHTAGS\n${tags}`, 'SECRETS (do not post)\nDoucheCube stays in the empty arena at the end and a REC light turns on next to him.'].join('\n\n') };
     }
     if (pr.memorial) {
       const souls = isSouls();
@@ -181,6 +196,11 @@
     const pr = this.promo;
     pr.done = true;
     pr.ninthUp = false;
+    if (pr.respawn) {
+      const st = SQ.Story.state(this);
+      st.respawnShown = true;
+      this.emit('story', st);
+    }
     if (pr.escape) {
       const st = SQ.Story.state(this);
       st.escaped = true;
@@ -280,10 +300,190 @@
   };
 
 
+  // ---------------- the Respawn Machine ----------------
+  // 0-4 s the machine; 4-15 s the eight go in broken and come out whole; 15-20 s their life counters;
+  // 20-26 s cycle N, again.
+  const R_IN = 4;
+  const R_EACH = 1.3;
+  P.tickRespawn = function (dt) {
+    const pr = this.promo;
+    const t = pr.t;
+    const beat = (k, fn) => {
+      if (!pr[k]) {
+        pr[k] = true;
+        fn();
+      }
+    };
+    if (t > 0.2) beat('r0', () => this.audio.riser(3.2));
+    if (t > 3.4) beat('r1', () => (this.audio.boom(), this.cam.shake(10)));
+    for (let i = 0; i < 8; i++) {
+      const u = t - R_IN - i * R_EACH;
+      if (u > 1.25) beat('in' + i, () => (this.audio.hit(true), this.cam.shake(5)));
+      if (u > 1.95) beat('out' + i, () => this.audio.pop(i + 1));
+    }
+    if (t > 15) beat('r2', () => this.audio.ding());
+    if (t > 20) beat('r3', () => this.audio.whoosh());
+    if (t > 24.5) beat('r4', () => this.audio.stopMusic(1.4));
+    this.cam.update(dt);
+    this.fx.update(dt, dt);
+  };
+
+  P.drawRespawn = function (ctx, t) {
+    const A = SQ.ARENA;
+    const W = SQ.W;
+    const list = this.promo.list;
+    const k = (a, b) => SQ.clamp((t - a) / (b - a), 0, 1);
+    const cyc = this.cycle || this.episode;
+    const grey = { color: '#6b6e78', dark: '#3c3e46', light: '#9a9ca6' };
+    ctx.save();
+    ctx.font = `700 26px ${SQ.fontBody}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText('S Q U A R E S   T R I N I T Y   ·   L O R E', W / 2, 66);
+    ctx.restore();
+    const head = t < 4 ? 'NOBODY STAYS DEAD' : t < 15 ? 'THE RESPAWN MACHINE' : t < 20 ? 'SAME NAME. SAME FACE.' : `CYCLE ${cyc}. AGAIN.`;
+    const sub = t < 4 ? 'not in the Grid' : t < 15 ? 'every knocked-out square goes in here' : t < 20 ? 'thousands of lives each' : 'every Sector sends the same square back in';
+    SQ.outlinedText(ctx, head, W / 2, 220, SQ.fitSize(ctx, [{ t: head }], W - 120, 110), t >= 20 ? '#ffd23f' : '#ffffff', { stroke: 18 });
+    SQ.outlinedText(ctx, sub.toUpperCase(), W / 2, 330, 36, '#cfc6b4', { stroke: 8, font: SQ.fontBody, weight: 700 });
+    ctx.fillStyle = '#7cffb2';
+    ctx.fillRect(A.x - 10, A.y - 10, A.size + 20, A.size + 20);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(A.x, A.y, A.size, A.size);
+    ctx.clip();
+    this.cam.apply(ctx, A);
+    ctx.fillStyle = '#0f1116';
+    ctx.fillRect(0, 0, 1000, 1000);
+    // pipes on the back wall
+    ctx.fillStyle = '#1c2029';
+    for (let i = 0; i < 6; i++) ctx.fillRect(40 + i * 170, 0, 34, 1000);
+    if (t < 15.2) {
+      // the conveyor belt
+      const beltY = 640;
+      ctx.fillStyle = '#2a2e38';
+      ctx.fillRect(0, beltY, 1000, 46);
+      ctx.fillStyle = '#3c414e';
+      for (let x = -60 + ((t * 300) % 60); x < 1000; x += 60) ctx.fillRect(x, beltY + 8, 30, 30);
+      // squares on the belt: broken going in, whole coming out
+      const labels = [];
+      list.forEach((tm, i) => {
+        const u = t - R_IN - i * R_EACH;
+        if (u < 0 || u > 3.6) return;
+        let x;
+        let whole = false;
+        if (u < 1.25) x = -60 + (410 / 1.25) * u;
+        else if (u < 1.95) return; // inside the machine
+        else {
+          x = 650 + (u - 1.95) * 260;
+          whole = true;
+        }
+        const y = beltY - 50;
+        if (whole) {
+          SQ.drawSquare(ctx, x, y, 96, tm, { mood: 'happy', lookX: 1, squash: Math.max(0, 0.3 - (u - 1.95)) });
+          labels.push({ x, y, tm });
+        } else {
+          SQ.drawSquare(ctx, x, y, 96, { ...tm, ...grey }, { mood: 'dead', lookX: 1 });
+          ctx.strokeStyle = '#1a1a1a';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(x - 20, y - 46);
+          ctx.lineTo(x - 4, y - 10);
+          ctx.lineTo(x - 18, y + 14);
+          ctx.stroke();
+        }
+      });
+      // the machine
+      const on = list.some((tm, i) => {
+        const u = t - R_IN - i * R_EACH;
+        return u >= 1.25 && u < 1.95;
+      });
+      const shake = on ? (Math.random() - 0.5) * 8 : 0;
+      ctx.save();
+      ctx.translate(shake, 0);
+      ctx.globalAlpha = k(0.3, 1.4);
+      ctx.fillStyle = '#3a3f52';
+      ctx.fillRect(340, 300, 320, 400);
+      ctx.fillStyle = '#2a2e3c';
+      ctx.fillRect(340, 560, 320, 140);
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = i % 2 ? '#1a1a1a' : '#f2c230';
+        ctx.fillRect(340 + i * 40, 680, 40, 20);
+      }
+      // the round window with the green glow
+      const glow = ctx.createRadialGradient(500, 430, 10, 500, 430, 90);
+      glow.addColorStop(0, on ? '#d8ffe9' : '#7cffb2');
+      glow.addColorStop(1, '#0d3a24');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(500, 430, 86, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8a90a6';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(500, 430, 50, t * 4, t * 4 + 2.2);
+      ctx.stroke();
+      // the sign and its lights
+      ctx.fillStyle = '#14161d';
+      ctx.fillRect(370, 318, 260, 34);
+      ctx.font = `800 26px ${SQ.fontBody}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#7cffb2';
+      ctx.fillText('R E S P A W N', 500, 336);
+      for (let i = 0; i < 5; i++) {
+        ctx.fillStyle = Math.floor(t * 4 + i) % 2 ? '#ff4455' : '#552028';
+        ctx.beginPath();
+        ctx.arc(380 + i * 60, 540, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // sparks while someone is inside
+      if (on) {
+        ctx.strokeStyle = '#ffe28a';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 30 + Math.random() * 60;
+          ctx.beginPath();
+          ctx.moveTo(500 + Math.cos(a) * 90, 430 + Math.sin(a) * 90);
+          ctx.lineTo(500 + Math.cos(a) * (90 + r), 430 + Math.sin(a) * (90 + r));
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      for (const L of labels) {
+        SQ.outlinedText(ctx, L.tm.name, L.x, L.y - 100, 34, L.tm.light || '#ffffff', { stroke: 7 });
+        SQ.outlinedText(ctx, `LIFE #${SQ.Story.lives(this, L.tm.base).toLocaleString('en-US')}`, L.x, L.y - 66, 26, '#7cffb2', { stroke: 6, font: SQ.fontBody, weight: 800 });
+      }
+    } else {
+      // all eight, and their counters going up
+      list.forEach((tm, i) => {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const x = 260 + col * 480;
+        const y = 150 + row * 220;
+        const pop = SQ.ease.outBack(k(15 + i * 0.12, 15.6 + i * 0.12));
+        if (pop <= 0) return;
+        const look = t >= 20 ? 0 : col ? -1 : 1;
+        SQ.drawSquare(ctx, x - 90, y, 100 * pop, tm, { mood: t >= 20 ? 'angry' : 'normal', lookX: look, lookY: t >= 20 ? 0.4 : 0 });
+        const n = SQ.Story.lives(this, tm.base) - 30 + Math.floor(30 * k(15.5, 19.5));
+        ctx.textAlign = 'left';
+        SQ.outlinedText(ctx, tm.name, x - 20 + 0, y - 24, 32, tm.light || '#ffffff', { stroke: 6, align: 'left' });
+        SQ.outlinedText(ctx, `#${n.toLocaleString('en-US')}`, x - 20, y + 22, 40, '#7cffb2', { stroke: 7, align: 'left' });
+      });
+    }
+    ctx.restore();
+    const y0 = A.y + A.size + 80;
+    const line = t < 4 ? 'In the Grid, nobody stays dead.' : t < 15 ? 'Knocked out. Rebuilt. Sent back.' : t < 20 ? 'Same name. Same face. Memories, mostly.' : t < 23.5 ? 'Every cycle. Every Sector. Again.' : 'Now you know why they want out.';
+    SQ.outlinedText(ctx, line, W / 2, y0, 46, '#ffffff', { stroke: 9, font: SQ.fontBody, weight: 700 });
+  };
+
   // ---------------- the escape ----------------
   // 0-4 s the map comes together; 4-9 s they gather at the wall; 9-16 s they push and it cracks;
   // 16-18 s it breaks and light comes in (a slow brightening, never a flash); 18-23 s they run out;
-  // 23-27 s the empty arena, and the grey square that stayed; 27-30 s Day 1 outside the Frame.
+  // 23-27 s the empty arena, and DoucheCube, who stayed to keep filming; 27-30 s Day 1 outside the Frame.
   P.tickEscape = function (dt) {
     const pr = this.promo;
     const t = pr.t;
@@ -298,7 +498,7 @@
     for (let i = 0; i < 6; i++) if (t > 9 + i * 1.1) beat('push' + i, () => (this.audio.hit(true), this.cam.shake(6 + i * 2)));
     if (t > 16) beat('b2', () => (this.audio.boom(), this.audio.explode(), this.cam.shake(22)));
     if (t > 23) beat('b3', () => this.audio.stopMusic(2));
-    if (t > 24.5) beat('b4', () => this.myst.log.push(`${SQ.fmtClock(this.videoT)} the grey square stays behind in the empty arena`));
+    if (t > 24.5) beat('b4', () => this.myst.log.push(`${SQ.fmtClock(this.videoT)} DoucheCube stays behind in the empty arena and turns the camera on`));
     this.cam.update(dt);
     this.fx.update(dt, dt);
   };
@@ -316,7 +516,7 @@
     ctx.fillText('S Q U A R E S   T R I N I T Y   ·   T H E   E S C A P E', W / 2, 66);
     ctx.restore();
     const head = t < 4 ? 'THE MAP IS COMPLETE' : t < 16 ? 'PUSH' : t < 23 ? 'THEY GOT OUT' : t < 27 ? 'ONE STAYED' : 'DAY 1';
-    const sub = t < 4 ? 'eight pieces, one wall' : t < 16 ? 'the wall is weaker than the Frame says' : t < 23 ? 'the Frame was not watching' : t < 27 ? '' : 'outside the Frame';
+    const sub = t < 4 ? 'eight pieces, one wall' : t < 16 ? 'the wall is weaker than the Frame says' : t < 23 ? 'the Frame was not watching' : t < 27 ? 'someone has to show you the Games' : 'outside the Frame';
     SQ.outlinedText(ctx, head, W / 2, 220, SQ.fitSize(ctx, [{ t: head }], W - 120, 110), t >= 16 && t < 23 ? '#ffd23f' : '#ffffff', { stroke: 18 });
     if (sub) SQ.outlinedText(ctx, sub.toUpperCase(), W / 2, 330, 36, '#cfc6b4', { stroke: 8, font: SQ.fontBody, weight: 700 });
     // the arena
@@ -428,6 +628,22 @@
         x += push * 14;
         squash = push * 0.12;
       }
+      if (tm.base === 'Red' && t >= 17.5) {
+        // DoucheCube does not run. He turns around, and walks back to the middle of the empty arena
+        const q = SQ.ease.inOut(k(22.6, 25));
+        x = wx + (500 - wx) * q;
+        y = wy + (540 - wy) * q;
+        const sz = 96 + 40 * k(24.5, 26.5);
+        SQ.drawSquare(ctx, x, y, sz, tm, { mood: t < 23 ? 'normal' : 'angry', lookX: t < 22.6 ? 1 : t < 25 ? -1 : 0, lookY: t >= 25 ? 0.4 : 0 });
+        if (t >= 25.4 && Math.floor(t * 2) % 2 === 0) {
+          ctx.fillStyle = '#ff3344';
+          ctx.beginPath();
+          ctx.arc(x + sz * 0.62, y - sz * 0.62, 14, 0, Math.PI * 2);
+          ctx.fill();
+          SQ.outlinedText(ctx, 'REC', x + sz * 0.62 + 52, y - sz * 0.62, 30, '#ffffff', { stroke: 6 });
+        }
+        return;
+      }
       if (t >= 17.5) {
         const q = SQ.ease.inOut(k(17.6 + i * 0.5, 18.8 + i * 0.5));
         x = wx + q * 400;
@@ -436,11 +652,6 @@
       if (x > 1080) return;
       SQ.drawSquare(ctx, x, y, 96, tm, { mood: t < 16 ? 'angry' : 'happy', squash, lookX: 1 });
     });
-    // the one that stayed
-    if (t >= 23) {
-      const a = k(23.3, 24.5) * (1 - k(27.2, 28));
-      SQ.drawSquare(ctx, 500, 560, 110, SQ.NINTH, { mood: 'normal', alpha: 0.85 * a });
-    }
     ctx.restore();
     // Day 1: the sky outside
     if (t >= 27) {
@@ -453,7 +664,7 @@
     }
     const y0 = A.y + A.size + 80;
     if (t < 27) {
-      const line = t < 4 ? 'Eight squares found eight pieces.' : t < 9 ? 'The map shows a weak spot in the wall.' : t < 16 ? 'Together.' : t < 23 ? 'They got out.' : 'One of them stayed.';
+      const line = t < 4 ? 'Eight squares found eight pieces.' : t < 9 ? 'The map shows a weak spot in the wall.' : t < 16 ? 'Together.' : t < 23 ? 'They got out. Seven of them.' : t < 25 ? 'DoucheCube stayed.' : 'Everything you see, he films.';
       SQ.outlinedText(ctx, line, W / 2, y0, 46, '#ffffff', { stroke: 9, font: SQ.fontBody, weight: 700 });
     }
   };
@@ -463,6 +674,7 @@
     const pr = this.promo;
     if (pr.memorial) return this.drawMemorial(ctx, pr.done ? pr.dur - 1.6 : pr.t);
     if (pr.escape) return this.drawEscape(ctx, pr.done ? pr.dur - 0.5 : pr.t);
+    if (pr.respawn) return this.drawRespawn(ctx, pr.done ? pr.dur - 0.5 : pr.t);
     const part = pr.done ? (pr.team ? { kind: 'card', team: pr.team, t: 99, len: 99, single: true } : { kind: 'grid', t: 99 }) : this.promoPart();
     const A = SQ.ARENA;
     const W = SQ.W;
