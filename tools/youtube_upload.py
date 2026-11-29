@@ -63,3 +63,12 @@ def upload(path, title, description, tags, privacy="public", publish_at=None):
     while res is None:
         _, res = req.next_chunk()
     return res["id"]
+
+
+if __name__ == "__main__":
+    # python tools/youtube_upload.py login   signs in once (opens the browser) and saves the token
+    if sys.argv[1:] == ["login"]:
+        service()
+        print(f"Logged in. Token saved in {TOKEN}")
+    else:
+        print(__doc__)
