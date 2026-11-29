@@ -92,6 +92,17 @@ Blue (Professor Cache) from Cache (archives), Yellow (VoltCube) from Volt (power
 (Carnie) from Carnival (the broadcast district) and Pink (Sugarcube) from Candy (sweet factories).
 There is no ninth square.
 
+## The story: THE ESCAPE
+
+A long story runs across the videos and is saved with the settings, so it carries on from day to day.
+
+- **Map pieces.** In about half of the matches a torn piece of map appears in the arena after a few seconds. The square that touches it takes it ("MAP PIECE 3/8"). The caption says who found it.
+- **Pacts.** Sometimes two squares team up: a dashed gold line with 🤝 joins them. In the Ability War they don't hurt each other, until they are the last two left. Then it's a **BETRAYAL**. Squares that made pacts before tend to make them again; a betrayed pair avoids each other.
+- **The escape.** When all 8 pieces are found, the next video is the escape (30 s): the map comes together, the eight push the wall until it breaks, and they run out. One grey square stays behind.
+- **After.** From then on the matches happen outside the Frame: an open dusk sky, the broken wall far away, and "OUTSIDE THE FRAME · DAY N" in the header and the caption.
+
+Turn it on or off, or start over, in the World tab (Story). For bulk videos: `--story on|off|reset`. The story stays out of tournaments.
+
 ## Posters
 
 The Posters panel has 11 propaganda posters from the Grid, starring DoucheCube, the mascot: "DoucheCube

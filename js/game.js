@@ -171,6 +171,7 @@
       this.canvas.height = Math.round(SQ.H * res);
       SQ.clearSprites();
       this.backdrop = null;
+      this.sky = null;
       this.headerCache = null;
       if (this.mode && this.mode.invalidate) this.mode.invalidate();
     }
@@ -200,6 +201,8 @@
     newMatch(seed, o) {
       o = o || {};
       this.audio.init();
+      // the story: once the last map piece is found, the next video is the escape, not a match
+      if (!o.tour && SQ.Story && SQ.Story.ready(this)) return this.newPromo('escape');
       if (!o.tour) this.promo = null;
       this.setPaused(false);
       if (!o.tour) {
@@ -232,6 +235,7 @@
       // Reel mode uses the quick settings (the race is already short; quick makes it longer)
       const mopts = o.teams ? { teams: o.teams, quick: true } : reel && id !== 'race' ? { quick: true } : undefined;
       this.mode = this.modeInfo.create(this, SQ.makeRng(mseed ^ 0x9e3779b9), mopts);
+      SQ.Story.plan(this);
       this.fx.clear();
       this.cam.reset();
       this.cam.tracking = !!this.mode.camTracking;
@@ -899,7 +903,9 @@
       const where = this.tour ? `Trinity Games ${this.tour.seed} ${title(this.stage || '')}` : `Cycle ${this.cycle || this.episode}`;
       const signal = this.reboot ? `signal lost at ${this.matchSignal}%, Frame rebooted, fragment ${this.reboot.idx + 1} of ${this.reboot.total} ${this.reboot.plain}` : `signal ${this.matchSignal}%`;
       const seen = this.myst && this.myst.ninth && this.myst.ninth.logged ? 'grey square seen' : '';
-      const parts = [where, SQ.event && !SQ.event.respect ? SQ.event.name : '', this.modeInfo.name, result, w && w.sub ? w.sub : '', events.join(', '), seen, signal, `seed ${this.tour ? this.tour.seed : this.seed}`];
+      const b = this.beat || {};
+      const storyBits = [b.found ? `map piece found by ${SQ.TEAMS.find((t) => t.base === b.found).name}` : '', b.pact ? (b.betrayal ? 'pact betrayed' : 'pact') : ''].filter(Boolean).join(', ');
+      const parts = [where, SQ.event && !SQ.event.respect ? SQ.event.name : '', storyBits, this.modeInfo.name, result, w && w.sub ? w.sub : '', events.join(', '), seen, signal, `seed ${this.tour ? this.tour.seed : this.seed}`];
       let name = parts.filter(Boolean).join(' - ').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ');
       if (name.length > 200) name = name.slice(0, 200).trim();
       // the long version, with where each square is from
@@ -942,6 +948,7 @@
               ninthSeen: !!(this.myst && this.myst.ninth && this.myst.ninth.logged),
               count: teams.length,
               event: SQ.event,
+              story: SQ.Story.caption(this),
             },
             SQ.makeRng((this.seed ^ 0x5bd1e995) >>> 0)
           )
@@ -1049,10 +1056,16 @@
       ctx.rect(A.x, A.y, A.size, A.size);
       ctx.clip();
       this.cam.apply(ctx, A);
+      // squares note where they are drawn, for the story's map pieces and pacts
+      SQ.posLog = this.beat ? [] : null;
       m.draw(ctx);
+      SQ.posLogLast = SQ.posLog;
+      SQ.posLog = null;
+      SQ.Story.drawWorld(this, ctx);
       this.fx.drawWorld(ctx);
       this.drawWinnerMeme(ctx);
       ctx.restore();
+      SQ.Story.drawLinks(this, ctx, SQ.posLogLast);
       this.drawNinth(ctx);
       this.drawFeed(ctx);
 
@@ -1139,6 +1152,7 @@
     }
 
     drawBackdrop(ctx) {
+      if (SQ.Story.escaped(this) && !this.tour) return SQ.Story.drawSky(this, ctx);
       if (!this.backdrop) {
         const c = document.createElement('canvas');
         c.width = Math.round(SQ.W * SQ.RES);
@@ -1182,7 +1196,7 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      const tag = this.phase === 'idle' ? 'SQUARES TRINITY' : this.tour ? `TRINITY GAMES  ·  ${this.stage}  ·  ${m.title}` : `${SQ.event && !SQ.event.respect ? SQ.event.edition.toUpperCase() : 'SQUARES TRINITY'}  ·  EP ${this.episode}  ·  ${m.title}`;
+      const tag = this.phase === 'idle' ? 'SQUARES TRINITY' : this.tour ? `TRINITY GAMES  ·  ${this.stage}  ·  ${m.title}` : `${SQ.event && !SQ.event.respect ? SQ.event.edition.toUpperCase() : SQ.Story.escaped(this) ? `OUTSIDE THE FRAME  ·  DAY ${SQ.Story.state(this).day}` : 'SQUARES TRINITY'}  ·  EP ${this.episode}  ·  ${m.title}`;
       ctx.fillText(spaced(tag), SQ.W / 2, 66, SQ.W - 120);
       // tri-color strip
       const sw = 60;

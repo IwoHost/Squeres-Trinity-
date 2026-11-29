@@ -251,7 +251,7 @@
 
   // ----- restore preferences -----
   const prefs = store.get('prefs2', {});
-  Object.assign(game.opts, { mode: prefs.mode || 'random', memes: prefs.memes != null ? prefs.memes : 1, speed: prefs.speed || 1, music: prefs.music || 'shuffle', record: prefs.record != null ? prefs.record : true, autoNext: !!prefs.autoNext, quality: prefs.quality || 'auto', voices: prefs.voices !== false, reel: prefs.reel !== false, fisheye: prefs.fisheye != null ? prefs.fisheye : 30, crt: prefs.crt != null ? prefs.crt : 35, glitchFx: prefs.glitchFx != null ? prefs.glitchFx : 30, event: prefs.event || 'auto', feed: prefs.feed !== false, static: prefs.static || 0, decay: prefs.decay != null ? prefs.decay : 4, transmission: typeof prefs.transmission === 'string' ? prefs.transmission : '', fragWords: prefs.fragWords || 1, fragIndex: prefs.fragIndex || 0, reboots: prefs.reboots || 0, mp4: prefs.mp4 !== false, gore: SQ.goreLevel(prefs.gore), cipher: prefs.cipher || 'none', ninth: prefs.ninth || 'rare', glitchNums: prefs.glitchNums !== false, clues: typeof prefs.clues === 'string' ? prefs.clues : '', spectro: typeof prefs.spectro === 'string' ? prefs.spectro : SQ.SPECTRO_WORD });
+  Object.assign(game.opts, { mode: prefs.mode || 'random', memes: prefs.memes != null ? prefs.memes : 1, speed: prefs.speed || 1, music: prefs.music || 'shuffle', record: prefs.record != null ? prefs.record : true, autoNext: !!prefs.autoNext, quality: prefs.quality || 'auto', voices: prefs.voices !== false, reel: prefs.reel !== false, fisheye: prefs.fisheye != null ? prefs.fisheye : 30, crt: prefs.crt != null ? prefs.crt : 35, glitchFx: prefs.glitchFx != null ? prefs.glitchFx : 30, event: prefs.event || 'auto', feed: prefs.feed !== false, static: prefs.static || 0, decay: prefs.decay != null ? prefs.decay : 4, transmission: typeof prefs.transmission === 'string' ? prefs.transmission : '', fragWords: prefs.fragWords || 1, fragIndex: prefs.fragIndex || 0, reboots: prefs.reboots || 0, mp4: prefs.mp4 !== false, gore: SQ.goreLevel(prefs.gore), story: prefs.story && typeof prefs.story === 'object' ? prefs.story : undefined, cipher: prefs.cipher || 'none', ninth: prefs.ninth || 'rare', glitchNums: prefs.glitchNums !== false, clues: typeof prefs.clues === 'string' ? prefs.clues : '', spectro: typeof prefs.spectro === 'string' ? prefs.spectro : SQ.SPECTRO_WORD });
   if (game.opts.music.startsWith('up')) game.opts.music = 'shuffle';
   fillMusic();
   const setRadio = (name, value) => {
@@ -310,6 +310,19 @@
     o.textContent = `${e.name} (${e.dates})`;
     $('event').appendChild(o);
   }
+  // the long story
+  const showStory = () => {
+    const st = SQ.Story.state(game);
+    $('story-on').checked = st.on;
+    $('story-status').textContent = !st.on ? 'Off.' : st.escaped ? `They escaped. Day ${st.day} outside the Frame.` : `Map pieces found: ${st.pieces.length} of ${st.need}.${st.pieces.length >= st.need ? ' The next video is the escape.' : ''}`;
+  };
+  showStory();
+  $('story-on').addEventListener('change', (e) => ((SQ.Story.state(game).on = e.target.checked), save(), showStory()));
+  $('story-reset').addEventListener('click', () => {
+    if (!confirm('Start the story over? Map pieces, pacts and the escape are forgotten.')) return;
+    SQ.Story.reset(game);
+  });
+  game.on('story', () => (save(), showStory()));
   $('event').value = game.opts.event;
   if ($('event').value === '') $('event').value = 'auto';
   $('event').addEventListener('change', (e) => ((game.opts.event = e.target.value), save()));

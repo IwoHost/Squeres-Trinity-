@@ -483,6 +483,12 @@ body.theater-on .fs-backdrop { display: block; }
         <div class="names" id="names"></div>
       </div>
       <div class="group">
+        <span class="label">Story</span>
+        <label class="toggle"><input type="checkbox" id="story-on" checked> The Escape: map pieces, pacts, and what comes after</label>
+        <p class="status" id="story-status" aria-live="polite"></p>
+        <div class="row"><button class="btn" id="story-reset" type="button">Start the story over</button></div>
+      </div>
+      <div class="group">
         <span class="label">Win stats</span>
         <div class="field"><label for="stats-mode">Mode</label><select id="stats-mode"></select></div>
         <div class="stats-wrap"><table class="stats" id="stats-table" aria-label="Wins per color"></table></div>
@@ -505,6 +511,7 @@ body.theater-on .fs-backdrop { display: block; }
 
 <script src="js/core.js"></script>
 <script src="js/events.js"></script>
+<script src="js/story.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/post.js"></script>

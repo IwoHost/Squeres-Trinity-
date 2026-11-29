@@ -9,6 +9,7 @@
   const EACH = 3.2; // one square, full version
   const OUTRO = 4.6; // the grid of eight
   const SINGLE = 13; // one square with its story
+  const ESCAPE = 30; // the end of the map-piece story: the squares break out of the Grid
   const MEMORIAL = 20; // a day of remembrance: no match, the squares stand still with candles
 
   // Splits text into lines that fit maxW with the current font.
@@ -39,9 +40,11 @@
     this.reboot = null;
     SQ.stare = 0;
     const memorial = String(only || '').toLowerCase() === 'memorial';
-    const team = only && !memorial ? SQ.TEAMS.find((t) => t.base === only || t.name.toLowerCase() === String(only).toLowerCase()) : null;
-    this.promo = { team, memorial, list: SQ.TEAMS.slice(), t: 0, at: -1, ninth: null, log: [], done: false };
-    this.promo.dur = memorial ? MEMORIAL : team ? SINGLE : INTRO + EACH * 8 + OUTRO;
+    const escape = String(only || '').toLowerCase() === 'escape';
+    const team = only && !memorial && !escape ? SQ.TEAMS.find((t) => t.base === only || t.name.toLowerCase() === String(only).toLowerCase()) : null;
+    this.promo = { team, memorial, escape, list: SQ.TEAMS.slice(), t: 0, at: -1, ninth: null, log: [], done: false };
+    this.promo.dur = escape ? ESCAPE : memorial ? MEMORIAL : team ? SINGLE : INTRO + EACH * 8 + OUTRO;
+    if (escape) this.episode++;
     this.videoT = 0;
     this.playT = 0;
     this.myst = { log: [], glitches: [], hidden: null, ninth: null };
@@ -70,6 +73,7 @@
   P.promoPart = function () {
     const pr = this.promo;
     if (pr.memorial) return { kind: 'memorial', t: pr.t };
+    if (pr.escape) return { kind: 'escape', t: pr.t };
     if (pr.team) return { kind: 'card', team: pr.team, i: pr.list.indexOf(pr.team), t: pr.t, len: SINGLE, single: true };
     if (pr.t < INTRO) return { kind: 'intro', t: pr.t };
     const k = pr.t - INTRO;
@@ -88,6 +92,11 @@
     pr.t += realDt;
     if (pr.memorial) {
       this.fx.update(realDt, realDt);
+      if (pr.t >= pr.dur) this.finishPromo();
+      return;
+    }
+    if (pr.escape) {
+      this.tickEscape(realDt);
       if (pr.t >= pr.dur) this.finishPromo();
       return;
     }
@@ -127,6 +136,14 @@
 
   P.promoInfo = function () {
     const pr = this.promo;
+    if (pr.escape) {
+      const cyc = this.cycle || this.episode;
+      const title = `Cycle ${cyc}. They got out.`;
+      const caption = 'Eight pieces of a map. One wall. The Frame was not watching closely enough.\nOne of them stayed behind.\nDay 1 outside the Frame starts tomorrow.';
+      const tags = '#squares #trinitygames #theescape #lore';
+      const name = `Cycle ${cyc} - THE ESCAPE - they got out`;
+      return { name, file: [`TITLE\n${title}`, `CAPTION\n${caption}`, `HASHTAGS\n${tags}`, 'SECRETS (do not post)\nThe grey square stays in the empty arena at the end and looks at the camera.'].join('\n\n') };
+    }
     if (pr.memorial) {
       const souls = isSouls();
       const name = `No Games Today - ${souls ? "All Souls' Day" : "All Saints' Day"} - ${new Date().toISOString().slice(0, 10)}`;
@@ -164,6 +181,12 @@
     const pr = this.promo;
     pr.done = true;
     pr.ninthUp = false;
+    if (pr.escape) {
+      const st = SQ.Story.state(this);
+      st.escaped = true;
+      st.day = 0;
+      this.emit('story', st);
+    }
     this.setPhase('done');
     if (this.recorder.active) {
       const blob = await this.toMp4(await this.recorder.stop());
@@ -256,10 +279,190 @@
     ctx.restore();
   };
 
+
+  // ---------------- the escape ----------------
+  // 0-4 s the map comes together; 4-9 s they gather at the wall; 9-16 s they push and it cracks;
+  // 16-18 s it breaks and light comes in (a slow brightening, never a flash); 18-23 s they run out;
+  // 23-27 s the empty arena, and the grey square that stayed; 27-30 s Day 1 outside the Frame.
+  P.tickEscape = function (dt) {
+    const pr = this.promo;
+    const t = pr.t;
+    const beat = (k, fn) => {
+      if (!pr[k]) {
+        pr[k] = true;
+        fn();
+      }
+    };
+    if (t > 0.3) beat('b0', () => this.audio.riser(3.5));
+    if (t > 4) beat('b1', () => this.audio.whoosh());
+    for (let i = 0; i < 6; i++) if (t > 9 + i * 1.1) beat('push' + i, () => (this.audio.hit(true), this.cam.shake(6 + i * 2)));
+    if (t > 16) beat('b2', () => (this.audio.boom(), this.audio.explode(), this.cam.shake(22)));
+    if (t > 23) beat('b3', () => this.audio.stopMusic(2));
+    if (t > 24.5) beat('b4', () => this.myst.log.push(`${SQ.fmtClock(this.videoT)} the grey square stays behind in the empty arena`));
+    this.cam.update(dt);
+    this.fx.update(dt, dt);
+  };
+
+  P.drawEscape = function (ctx, t) {
+    const A = SQ.ARENA;
+    const W = SQ.W;
+    const list = this.promo.list;
+    const k = (a, b) => SQ.clamp((t - a) / (b - a), 0, 1);
+    // header
+    ctx.save();
+    ctx.font = `700 26px ${SQ.fontBody}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillText('S Q U A R E S   T R I N I T Y   ·   T H E   E S C A P E', W / 2, 66);
+    ctx.restore();
+    const head = t < 4 ? 'THE MAP IS COMPLETE' : t < 16 ? 'PUSH' : t < 23 ? 'THEY GOT OUT' : t < 27 ? 'ONE STAYED' : 'DAY 1';
+    const sub = t < 4 ? 'eight pieces, one wall' : t < 16 ? 'the wall is weaker than the Frame says' : t < 23 ? 'the Frame was not watching' : t < 27 ? '' : 'outside the Frame';
+    SQ.outlinedText(ctx, head, W / 2, 220, SQ.fitSize(ctx, [{ t: head }], W - 120, 110), t >= 16 && t < 23 ? '#ffd23f' : '#ffffff', { stroke: 18 });
+    if (sub) SQ.outlinedText(ctx, sub.toUpperCase(), W / 2, 330, 36, '#cfc6b4', { stroke: 8, font: SQ.fontBody, weight: 700 });
+    // the arena
+    ctx.fillStyle = '#e8d7f1';
+    ctx.fillRect(A.x - 10, A.y - 10, A.size + 20, A.size + 20);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(A.x, A.y, A.size, A.size);
+    ctx.clip();
+    this.cam.apply(ctx, A);
+    ctx.fillStyle = '#101016';
+    ctx.fillRect(0, 0, 1000, 1000);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if ((x + y) % 2) ctx.fillRect(x * 100, y * 100, 100, 100);
+    // the right wall: cracks grow while they push, then it breaks open
+    const crack = k(9, 16);
+    const open = k(16, 17.5);
+    const wallX = 940;
+    if (open < 1) {
+      ctx.fillStyle = '#5a5566';
+      ctx.fillRect(wallX, 0, 60, 1000);
+    }
+    if (open > 0) {
+      // light from outside comes in through the hole, slowly
+      const g = ctx.createLinearGradient(1000, 0, 300, 0);
+      g.addColorStop(0, `rgba(255,236,190,${0.85 * open})`);
+      g.addColorStop(1, 'rgba(255,236,190,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(300, 300 - 200 * open, 700, 400 + 400 * open);
+      ctx.fillStyle = `rgba(255,240,200,${open})`;
+      ctx.fillRect(wallX, 330 - 80 * open, 60, 340 + 160 * open);
+      // pieces of wall flying out
+      for (let i = 0; i < 14; i++) {
+        const q = Math.min(1, (t - 16) / 1.6);
+        if (q <= 0 || q >= 1) continue;
+        ctx.fillStyle = '#5a5566';
+        ctx.fillRect(wallX + q * (200 + i * 40), 300 + i * 30 + q * q * 300 - q * 200, 30, 24);
+      }
+    }
+    if (crack > 0 && open < 1) {
+      ctx.strokeStyle = '#ffcf7a';
+      ctx.lineWidth = 5;
+      for (let i = 0; i < Math.floor(crack * 9); i++) {
+        ctx.beginPath();
+        let x = wallX + 30;
+        let y = 500;
+        ctx.moveTo(x, y);
+        for (let j = 0; j < 6; j++) {
+          x += Math.sin(i * 7 + j) * 18;
+          y += (i % 2 ? -1 : 1) * (40 + ((i * 13 + j * 7) % 30));
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    }
+    // the map comes together in the middle
+    if (t < 5) {
+      const a = 1 - k(4, 5);
+      ctx.globalAlpha = a;
+      for (let i = 0; i < 8; i++) {
+        const q = SQ.ease.outCubic(k(0.3 + i * 0.25, 1.2 + i * 0.25));
+        const sx = 500 + Math.cos(i * 0.785) * 600;
+        const sy = 500 + Math.sin(i * 0.785) * 600;
+        const tx = 380 + (i % 4) * 80;
+        const ty = 440 + Math.floor(i / 4) * 80;
+        ctx.fillStyle = '#e9d6a6';
+        ctx.fillRect(sx + (tx - sx) * q - 38, sy + (ty - sy) * q - 38, 76, 76);
+        ctx.strokeStyle = '#8a6a3a';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(sx + (tx - sx) * q - 38, sy + (ty - sy) * q - 38, 76, 76);
+      }
+      if (t > 2.6) {
+        ctx.strokeStyle = '#c0392b';
+        ctx.lineWidth = 10;
+        ctx.setLineDash([18, 14]);
+        ctx.beginPath();
+        ctx.moveTo(420, 480);
+        ctx.quadraticCurveTo(560, 420, 640, 500);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.moveTo(620, 470);
+        ctx.lineTo(660, 530);
+        ctx.moveTo(660, 470);
+        ctx.lineTo(620, 530);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // the eight squares: walk to the wall, push, run out one by one
+    list.forEach((tm, i) => {
+      const row = i % 4;
+      const col = Math.floor(i / 4);
+      const sx = 120 + col * 140;
+      const sy = 200 + row * 200;
+      const wx = 860 - col * 120;
+      const wy = 260 + row * 160;
+      let x = sx;
+      let y = sy;
+      let squash = 0;
+      if (t >= 4) {
+        const q = SQ.ease.inOut(k(4 + i * 0.15, 8 + i * 0.15));
+        x = sx + (wx - sx) * q;
+        y = sy + (wy - sy) * q;
+      }
+      if (t >= 9 && t < 16) {
+        const push = Math.max(0, Math.sin((t - 9) * Math.PI / 1.1));
+        x += push * 14;
+        squash = push * 0.12;
+      }
+      if (t >= 17.5) {
+        const q = SQ.ease.inOut(k(17.6 + i * 0.5, 18.8 + i * 0.5));
+        x = wx + q * 400;
+        y = wy + (500 - wy) * q * 0.6;
+      }
+      if (x > 1080) return;
+      SQ.drawSquare(ctx, x, y, 96, tm, { mood: t < 16 ? 'angry' : 'happy', squash, lookX: 1 });
+    });
+    // the one that stayed
+    if (t >= 23) {
+      const a = k(23.3, 24.5) * (1 - k(27.2, 28));
+      SQ.drawSquare(ctx, 500, 560, 110, SQ.NINTH, { mood: 'normal', alpha: 0.85 * a });
+    }
+    ctx.restore();
+    // Day 1: the sky outside
+    if (t >= 27) {
+      ctx.save();
+      ctx.globalAlpha = k(27, 28.2);
+      SQ.Story.drawSky(this, ctx);
+      SQ.outlinedText(ctx, 'DAY 1', W / 2, 860, 170, '#ffffff', { stroke: 22 });
+      SQ.outlinedText(ctx, 'OUTSIDE THE FRAME', W / 2, 1010, 70, '#ffd23f', { stroke: 12 });
+      ctx.restore();
+    }
+    const y0 = A.y + A.size + 80;
+    if (t < 27) {
+      const line = t < 4 ? 'Eight squares found eight pieces.' : t < 9 ? 'The map shows a weak spot in the wall.' : t < 16 ? 'Together.' : t < 23 ? 'They got out.' : 'One of them stayed.';
+      SQ.outlinedText(ctx, line, W / 2, y0, 46, '#ffffff', { stroke: 9, font: SQ.fontBody, weight: 700 });
+    }
+  };
+
   // ---------------- drawing ----------------
   P.drawPromo = function (ctx) {
     const pr = this.promo;
     if (pr.memorial) return this.drawMemorial(ctx, pr.done ? pr.dur - 1.6 : pr.t);
+    if (pr.escape) return this.drawEscape(ctx, pr.done ? pr.dur - 0.5 : pr.t);
     const part = pr.done ? (pr.team ? { kind: 'card', team: pr.team, t: 99, len: 99, single: true } : { kind: 'grid', t: 99 }) : this.promoPart();
     const A = SQ.ARENA;
     const W = SQ.W;

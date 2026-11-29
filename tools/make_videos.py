@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--crt", type=int, help="CRT strength 0-100")
     ap.add_argument("--glitch", type=int, help="always-on glitch strength 0-100")
     ap.add_argument("--overlay", choices=["on", "off"], help="camera overlay: REC, camera number, signal bars, timecode")
+    ap.add_argument("--story", choices=["on", "off", "reset"], help="the long story (map pieces, pacts, the escape): on, off, or start it over")
     ap.add_argument("--event", help="special event: auto (by date), off, or one of: newyear grandma grandpa valentine fatthursday womensday aprilfools easter smigus constitution mother childrensday father summer halloween allsaints independence birthday mikolajki christmas winter friday13")
     ap.add_argument("--words", type=int, choices=[1, 2, 3], help="words of the hidden message per reboot (changing it starts the message over)")
     ap.add_argument("--fragment", type=int, help="which fragment the next reboot shows, from 1")
@@ -110,12 +111,14 @@ def main():
         if a.fragment is not None:
             settings["fragIndex"] = max(0, a.fragment - 1)
         page.evaluate(
-            """([s, reboot]) => {
+            """([s, reboot, story]) => {
                 Object.assign(SQ.game.opts, s);
+                if (story === 'reset') SQ.Story.reset(SQ.game);
+                else if (story) SQ.Story.state(SQ.game).on = story === 'on';
                 SQ.game.setQuality(s.quality);
                 if (reboot) SQ.game.rebootNext = true;
             }""",
-            [settings, a.reboot],
+            [settings, a.reboot, a.story],
         )
         if not page.evaluate("() => SQ.game.recorder.supported"):
             sys.exit("This browser cannot record video. Install Chrome, or run:  python -m playwright install chromium")

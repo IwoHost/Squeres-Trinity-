@@ -119,7 +119,11 @@
       return this.sq.filter((s) => s.alive);
     }
     enemies(s) {
-      return this.sq.filter((o) => o.alive && o !== s);
+      return this.sq.filter((o) => o.alive && o !== s && !this.allied(s, o));
+    }
+    // two squares with a story pact spare each other, until they are the last two
+    allied(a, b) {
+      return !!(a && b && a.team != null && b.team != null && SQ.Story && SQ.Story.allied(this.g, this.team(a).base, this.team(b).base));
     }
     nearest(s) {
       let best = null;
@@ -162,6 +166,7 @@
     damage(v, amount, src, how) {
       const g = this.g;
       if (!v.alive || amount <= 0) return 0;
+      if (src && src.team != null && this.allied(src, v)) return 0;
       if (src && src.st && src.st.charm > 0 && how === 'hit') return 0;
       if (v.st.shield > 0) {
         g.fx.text(v.x, v.y - 70, 'BLOCKED', '#dfe6ff', 34);
@@ -540,7 +545,7 @@
           const key = a.team + '-' + b.team;
           if ((this.cool[key] || 0) > this.time) continue;
           this.cool[key] = this.time + 0.4;
-          this.clash(a, b);
+          if (!this.allied(a, b)) this.clash(a, b);
         }
 
       this.updateGuards(alive);
@@ -554,7 +559,9 @@
         s.y = SQ.clamp(s.y, h, 1000 - h);
       }
 
-      const living = this.living();
+      let living = this.living();
+      if (living.length === 2 && this.allied(living[0], living[1])) SQ.Story.betray(g, living[0]);
+      living = this.living();
       if (!this.winner && (living.length <= 1 || this.time >= this.duration)) {
         const pool = living.length ? living : this.sq;
         const score = (s) => (living.length ? s.hp / s.maxHp : 0);

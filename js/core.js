@@ -525,6 +525,10 @@
     const half = s / 2;
     ctx.save();
     ctx.translate(x, y);
+    if (SQ.posLog && s >= 20 && team && team.base && o.alpha == null) {
+      const m = ctx.getTransform();
+      SQ.posLog.push({ base: team.base, x: m.e, y: m.f, s: s * Math.hypot(m.a, m.b) });
+    }
     if (o.angle) ctx.rotate(o.angle);
     const sq = o.squash || 0;
     if (sq) ctx.scale(1 + sq, 1 - sq);
