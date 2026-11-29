@@ -318,6 +318,20 @@ Other options: `--out FOLDER`, `--quality 720|1080`, `--no-reel`, `--speed 1|1.5
 cycle count between runs, so a series carries on. It plays in real time, so 10 reels take about
 5 minutes; leave the window alone while it runs.
 
+### Running it on a server (no PC needed)
+
+On an always-on Linux server (for example Oracle Cloud's Always Free Ubuntu machine):
+`git clone` the project, run `bash tools/server_setup.sh` once, then copy these private files from
+your PC into the same places: `tools/my_settings.py`, `tools/.meta.json`, `tools/client_secret.json`,
+`tools/.youtube_token.json`, `tools/.daily_state.json`, the `tools/.profile` folder (the series'
+static and story progress) and `tools/my_birthdays.txt`. Test with
+`.venv/bin/python tools/daily.py --no-upload` and watch the video: the server records in real time
+without a graphics card, so check it is smooth. Then `.venv/bin/python tools/daily.py --install-timer 17:00`
+posts every day at 17:00 server time (check the server's time zone with `timedatectl`).
+YouTube note: while the Google project is in "Testing", its login expires after 7 days; set the
+consent screen to "In production" (the unverified-app warning is fine for your own channel).
+Stop using `make_today.sh` on the PC once the server runs it, or the two will get out of step.
+
 ### Birthday videos: tools/birthday.py
 
 DoucheCube wishes a friend happy birthday by name, in Polish or English, with a voice: party hat,

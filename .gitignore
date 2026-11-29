@@ -10,3 +10,4 @@ tools/.meta.json
 tools/my_settings.py
 tools/my_birthdays.txt
 tools/birthday/fonts/
+.venv/

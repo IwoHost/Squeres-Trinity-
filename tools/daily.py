@@ -30,6 +30,7 @@ Facebook in tools/meta_upload.py. Set UPLOAD_TO below and a plain double-click p
 import argparse
 import datetime
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -249,6 +250,30 @@ def post_day(out, videos, targets, at):
         print("\nSomething did not post. Fix it and run:  python tools/daily.py --upload-only")
 
 
+def install_timer(at):
+    """A systemd timer that runs this script every day at the given time, also when nobody is logged in."""
+    import shutil
+
+    h, m = (int(x) for x in at.split(":"))
+    if not shutil.which("systemctl"):
+        sys.exit("This needs systemd (Linux).")
+    unit = pathlib.Path.home() / ".config" / "systemd" / "user"
+    unit.mkdir(parents=True, exist_ok=True)
+    (unit / "squares-daily.service").write_text(
+        f"[Unit]\nDescription=Squares Trinity: make and post today's video\n\n[Service]\nType=oneshot\nWorkingDirectory={ROOT}\n"
+        f"ExecStart={sys.executable} {ROOT / 'tools' / 'daily.py'}\nTimeoutStartSec=3h\n", encoding="utf-8")
+    (unit / "squares-daily.timer").write_text(
+        f"[Unit]\nDescription=Make and post the Squares Trinity video every day\n\n[Timer]\nOnCalendar=*-*-* {h:02d}:{m:02d}:00\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n",
+        encoding="utf-8")
+    subprocess.run(["systemctl", "--user", "daemon-reload"], check=True)
+    subprocess.run(["systemctl", "--user", "enable", "--now", "squares-daily.timer"], check=True)
+    # keep user timers running while nobody is logged in (a server)
+    subprocess.run(["loginctl", "enable-linger", os.environ.get("USER", "")], check=False)
+    print(f"Done. Every day at {h:02d}:{m:02d} (server time) it makes the next video and posts it.")
+    print("See what it did:  journalctl --user -u squares-daily -n 50")
+    print("Stop it:          systemctl --user disable --now squares-daily.timer")
+
+
 def main():
     plan = build_plan()
     ap = argparse.ArgumentParser(description="Make the next day of the posting plan.")
@@ -260,9 +285,15 @@ def main():
     ap.add_argument("--at", help="publish at this time (HH:MM, your time) instead of right away")
     ap.add_argument("--upload-only", action="store_true", help="post the last day you made, without making it again")
     ap.add_argument("--no-upload", action="store_true", help="only make the videos; post them later with --upload-only")
-    ap.add_argument("--headless", action="store_true", help="no browser window")
+    ap.add_argument("--headless", action="store_true", help="no browser window (automatic on a server with no screen)")
+    ap.add_argument("--install-timer", metavar="HH:MM", help="run this every day at HH:MM by itself (Linux, e.g. on a server)")
     ap.add_argument("--browser", help="path to a Chrome or Chromium program")
     a = ap.parse_args()
+    # a server has no screen: record without a window
+    if sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        a.headless = True
+    if a.install_timer:
+        return install_timer(a.install_timer)
 
     # birthday videos for today's birthdays from tools/my_birthdays.txt (each is made only once)
     if (HERE_TOOLS / "my_birthdays.txt").exists() and not a.status:
